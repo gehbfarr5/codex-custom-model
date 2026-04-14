@@ -341,20 +341,14 @@ fn find_spawn_agent_model_name(
     available_models: &[codex_protocol::openai_models::ModelPreset],
     requested_model: &str,
 ) -> Result<String, FunctionCallError> {
-    available_models
-        .iter()
-        .find(|model| model.model == requested_model)
-        .map(|model| model.model.clone())
-        .ok_or_else(|| {
-            let available = available_models
-                .iter()
-                .map(|model| model.model.as_str())
-                .collect::<Vec<_>>()
-                .join(", ");
-            FunctionCallError::RespondToModel(format!(
-                "Unknown model `{requested_model}` for spawn_agent. Available models: {available}"
-            ))
-        })
+    // First, try to find in available models from provider
+    if let Some(model) = available_models.iter().find(|model| model.model == requested_model) {
+        return Ok(model.model.clone());
+    }
+    // If not found in available models, allow custom models for self-hosted providers
+    // This enables compatibility with OpenAI-compatible API providers
+    // Custom models are validated at runtime by the provider, not by this whitelist
+    Ok(requested_model.to_string())
 }
 
 fn validate_spawn_agent_reasoning_effort(
